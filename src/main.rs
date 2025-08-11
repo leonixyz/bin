@@ -96,7 +96,27 @@ struct IndexForm {
     val: Bytes,
 }
 
-async fn submit(input: web::Form<IndexForm>, store: Data<PasteStore>) -> impl Responder {
+fn is_authorized(req: &HttpRequest) -> bool {
+    if let Ok(expected_token) = std::env::var("API_TOKEN") {
+        if expected_token.is_empty() {
+            return true;
+        }
+        if let Some(cookie) = req.cookie("auth_token") {
+            return cookie.value() == expected_token;
+        }
+    }
+    false
+}
+
+async fn submit(
+    req: HttpRequest,
+    input: web::Form<IndexForm>,
+    store: Data<PasteStore>,
+) -> impl Responder {
+    if !is_authorized(&req) {
+        return HttpResponse::Unauthorized().finish();
+    }
+
     let id = generate_id();
     let uri = format!("/{id}");
     store_paste(&store, id, input.into_inner().val);
@@ -106,10 +126,15 @@ async fn submit(input: web::Form<IndexForm>, store: Data<PasteStore>) -> impl Re
 }
 
 async fn submit_raw(
+    req: HttpRequest,
     data: Bytes,
     host: HostHeader,
     store: Data<PasteStore>,
 ) -> Result<String, Error> {
+    if !is_authorized(&req) {
+        return Err(actix_web::error::ErrorUnauthorized("Unauthorized"));
+    }
+
     let id = generate_id();
     let uri = if let Some(Ok(host)) = host.0.as_ref().map(|v| std::str::from_utf8(v.as_bytes())) {
         format!("https://{host}/{id}\n")

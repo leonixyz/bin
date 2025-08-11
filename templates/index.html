@@ -49,6 +49,16 @@
     </form>
 
     <script>
+        function setCookie(name, value, days) {
+            let expires = "";
+            if (days) {
+                const date = new Date();
+                date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
+                expires = "; expires=" + date.toUTCString();
+            }
+            document.cookie = name + "=" + value + "; path=/" + expires;
+        }
+
         const form = document.querySelector('form');
         const input = document.querySelector('textarea');
         const button = document.querySelector('button[type="submit"]');
@@ -59,7 +69,22 @@
 
         document.body.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || e.altKey)) {
-                form.submit();
+                e.preventDefault();
+                let token = localStorage.getItem('auth_token');
+
+                if (!token) {
+                    token = prompt('Enter your API token:');
+                    if (token) {
+                        setCookie('auth_token', token, 365);
+                        localStorage.setItem('auth_token', token);
+                    }
+                }
+
+                if (token) {
+                    form.submit();
+                } else {
+                    alert('Authorization token is required!');
+                }
             }
         });
     </script>
